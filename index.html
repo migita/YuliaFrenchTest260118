@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>French Weather Quiz</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121a33; --text:#e7ecff; --muted:#b7c0ff; --ok:#37d67a; --bad:#ff5a7a; --line:#263159; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .sub { color: var(--muted); margin-bottom: 18px; line-height: 1.35; }
+    .grid { display: grid; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    label { color: var(--muted); font-size: 14px; }
+    select, input[type="text"] {
+      background: #0f1630; color: var(--text); border: 1px solid var(--line);
+      border-radius: 10px; padding: 10px 12px; font-size: 16px; outline: none; min-width: 220px;
+    }
+    button {
+      border: 1px solid var(--line); background: #18224a; color: var(--text);
+      border-radius: 10px; padding: 10px 12px; font-size: 15px; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .q { font-size: 20px; line-height: 1.35; margin: 8px 0 12px; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:1px solid var(--line); background:#0f1630; }
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
+    .choices { display:grid; gap:10px; margin-top:10px; }
+    .choice { text-align:left; width:100%; }
+    .hr { height: 1px; background: var(--line); margin: 14px 0; }
+    .small { font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .hidden { display: none; }
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: #0f1630; }
+    .footer { margin-top: 18px; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>French Weather Quiz</h1>
+    <div class="sub">Modes: typing (harder), multiple choice (easier). Accent-insensitive checking is enabled.</div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="row">
+          <div class="pill"><span class="meta">Mode</span>
+            <select id="mode">
+              <option value="mc_en_fr">Multiple choice: English → French</option>
+              <option value="mc_fr_en">Multiple choice: French → English</option>
+              <option value="type_en_fr">Typing: English → French</option>
+              <option value="type_fr_en">Typing: French → English</option>
+              <option value="mixed">Mixed</option>
+            </select>
+          </div>
+
+          <div class="pill"><span class="meta">Deck</span>
+            <select id="deck">
+              <option value="vocab">Weather vocabulary</option>
+              <option value="sentences">Extension sentences</option>
+              <option value="all">All</option>
+            </select>
+          </div>
+
+          <div class="pill"><span class="meta">Questions</span>
+            <select id="count">
+              <option>10</option><option>15</option><option selected>20</option><option>30</option><option>50</option>
+            </select>
+          </div>
+
+          <button id="startBtn">Start</button>
+          <button id="resetBtn">Reset score</button>
+
+          <div class="pill">
+            <span class="meta">Score</span>
+            <span id="score">0 / 0</span>
+          </div>
+
+          <div class="pill">
+            <span class="meta">Best</span>
+            <span id="best">0</span>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div id="quizArea" class="hidden">
+          <div class="row" style="justify-content:space-between;">
+            <div class="meta">Question <span id="qNum">1</span> of <span id="qTotal">20</span></div>
+            <div class="row">
+              <button id="listenBtn" title="Speak the French phrase (if available)">Listen (FR)</button>
+              <button id="skipBtn">Skip</button>
+            </div>
+          </div>
+
+          <div class="q" id="questionText"></div>
+
+          <div id="typingArea" class="row hidden">
+            <input id="answerInput" type="text" placeholder="Type your answer…" autocomplete="off" />
+            <button id="submitBtn">Check</button>
+          </div>
+
+          <div id="mcArea" class="choices hidden"></div>
+
+          <div id="feedback" class="small" style="margin-top:10px;"></div>
+
+          <div class="row" style="margin-top:12px;">
+            <button id="nextBtn" disabled>Next</button>
+            <div class="small">Tip: press <span class="kbd">Enter</span> in typing mode.</div>
+          </div>
+        </div>
+
+        <div id="doneArea" class="hidden">
+          <div class="q">Done.</div>
+          <div class="small" id="doneSummary"></div>
+          <div class="hr"></div>
+          <div class="row">
+            <button id="againBtn">Play again (same settings)</button>
+            <button id="reviewBtn">Review missed</button>
+          </div>
+          <div id="missedArea" class="small" style="margin-top:12px;"></div>
+        </div>
+
+      </div>
+
+      <div class="card">
+        <div class="small">
+          Included vocabulary from your sheet:
+          <ul>
+            <li>il fait beau / mauvais / chaud / froid</li>
+            <li>il y a du soleil / des nuages / du vent / du brouillard / des orages</li>
+            <li>il pleut / il neige / il gèle / il grêle</li>
+            <li>en été / au printemps / en automne / en hiver / aujourd’hui / quelquefois</li>
+          </ul>
+          Extension sentences are also included with common correct French variants.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Runs locally in the browser. No install, no build step.</div>
+  </div>
+
+<script>
+(() => {
+  // ---------- Data ----------
+  const vocab = [
+    { fr: "il fait beau", en: "the weather is good" },
+    { fr: "il fait mauvais", en: "the weather is bad" },
+    { fr: "il fait chaud", en: "it is hot" },
+    { fr: "il fait froid", en: "it is cold" },
+    { fr: "il y a du soleil", en: "it is sunny" },
+    { fr: "il y a des nuages", en: "it is cloudy" },
+    { fr: "il y a du vent", en: "it is windy" },
+    { fr: "il y a du brouillard", en: "it is foggy" },
+    { fr: "il y a des orages", en: "it is stormy" },
+    { fr: "il pleut", en: "it is raining" },
+    { fr: "il neige", en: "it is snowing" },
+    { fr: "il gèle", en: "it is freezing" },
+    { fr: "il grêle", en: "it is hailing" },
+    { fr: "en été", en: "in summer" },
+    { fr: "au printemps", en: "in spring" },
+    { fr: "en automne", en: "in autumn" },
+    { fr: "en hiver", en: "in winter" },
+    { fr: "aujourd’hui", en: "today" },
+    { fr: "quelquefois", en: "sometimes" },
+  ];
+
+  // For sentences, allow multiple acceptable answers.
+  const sentences = [
+    {
+      prompt_en: "Today it is not sunny.",
+      answers_fr: [
+        "aujourd’hui il n’y a pas de soleil",
+        "aujourd'hui il n'y a pas de soleil",
+        "aujourd’hui, il n’y a pas de soleil",
+        "aujourd'hui, il n'y a pas de soleil",
+        "aujourd’hui il ne fait pas de soleil"
+      ],
+      hint: "Use: aujourd’hui + il n’y a pas de soleil"
+    },
+    {
+      prompt_en: "Today it is not raining.",
+      answers_fr: [
+        "aujourd’hui il ne pleut pas",
+        "aujourd'hui il ne pleut pas",
+        "aujourd’hui, il ne pleut pas",
+        "aujourd'hui, il ne pleut pas",
+      ],
+      hint: "Use: aujourd’hui + ne … pas with pleut"
+    },
+    {
+      prompt_en: "In winter the weather is not good but in summer it is hot.",
+      answers_fr: [
+        "en hiver il ne fait pas beau mais en été il fait chaud",
+        "en hiver, il ne fait pas beau mais en été, il fait chaud",
+        "en hiver il fait mauvais mais en été il fait chaud",
+        "en hiver, il fait mauvais mais en été, il fait chaud",
+      ],
+      hint: "Use: en hiver … mais en été …"
+    },
+  ];
+
+  // ---------- Utilities ----------
+  const $ = (id) => document.getElementById(id);
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function stripDiacritics(s) {
+    return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function normalize(s) {
+    return stripDiacritics(String(s || "")
+      .toLowerCase()
+      .trim()
+      .replace(/[“”]/g, '"')
+      .replace(/[’]/g, "'")
+      .replace(/\s+/g, " ")
+      .replace(/[.,;:!?]/g, "")
+    );
+  }
+
+  function pickDeck(deckSel) {
+    if (deckSel === "vocab") return { items: vocab.map(v => ({ kind:"vocab", ...v })) };
+    if (deckSel === "sentences") return { items: sentences.map(s => ({ kind:"sentence", ...s })) };
+    return {
+      items: [
+        ...vocab.map(v => ({ kind:"vocab", ...v })),
+        ...sentences.map(s => ({ kind:"sentence", ...s })),
+      ]
+    };
+  }
+
+  function supportsSpeech() {
+    return typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+  }
+
+  function speakFrench(text) {
+    if (!supportsSpeech()) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "fr-FR";
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  }
+
+  // ---------- State ----------
+  let quiz = null; // { questions:[], idx, score, total, missed:[] }
+
+  const BEST_KEY = "weatherQuizBest";
+  function getBest() { return Number(localStorage.getItem(BEST_KEY) || 0); }
+  function setBest(v) { localStorage.setItem(BEST_KEY, String(v)); }
+
+  // ---------- Question generation ----------
+  function makeQuestions(mode, deckSel, count) {
+    const deck = pickDeck(deckSel).items;
+    const total = Math.min(count, deck.length);
+    const pool = shuffle(deck).slice(0, total);
+
+    return pool.map(item => {
+      // Decide direction based on mode (or mixed).
+      let m = mode;
+      if (mode === "mixed") {
+        const modes = ["mc_en_fr", "mc_fr_en", "type_en_fr", "type_fr_en"];
+        m = modes[Math.floor(Math.random() * modes.length)];
+      }
+
+      if (item.kind === "vocab") {
+        if (m.endsWith("en_fr")) {
+          return {
+            kind: "vocab",
+            mode: m.startsWith("mc") ? "mc" : "type",
+            question: item.en,
+            answers: [item.fr],
+            displayAnswer: item.fr,
+            speakText: item.fr
+          };
+        } else { // fr_en
+          return {
+            kind: "vocab",
+            mode: m.startsWith("mc") ? "mc" : "type",
+            question: item.fr,
+            answers: [item.en],
+            displayAnswer: item.en,
+            speakText: item.fr
+          };
+        }
+      } else {
+        // Sentences: only EN -> FR makes sense for this worksheet.
+        // If user picks FR->EN, we still ask EN->FR to keep it aligned with the sheet.
+        return {
+          kind: "sentence",
+          mode: m.startsWith("mc") ? "mc" : "type",
+          question: item.prompt_en,
+          answers: item.answers_fr,
+          displayAnswer: item.answers_fr[0],
+          hint: item.hint,
+          speakText: item.answers_fr[0]
+        };
+      }
+    });
+  }
+
+  function makeChoices(q, allQuestions) {
+    // For multiple choice: 1 correct + 3 distractors from same "side".
+    const correct = q.answers[0];
+    const candidates = allQuestions
+      .filter(x => x !== q)
+      .map(x => x.displayAnswer);
+
+    const distractors = shuffle(Array.from(new Set(candidates.filter(c => normalize(c) !== normalize(correct)))))
+      .slice(0, 3);
+
+    return shuffle([correct, ...distractors]);
+  }
+
+  // ---------- UI ----------
+  function show(el, on) { el.classList.toggle("hidden", !on); }
+
+  function setScoreUI() {
+    $("score").textContent = `${quiz.score} / ${quiz.idx}`;
+    $("qNum").textContent = String(quiz.idx + 1);
+    $("qTotal").textContent = String(quiz.total);
+    $("best").textContent = String(getBest());
+  }
+
+  function setFeedback(html, cls) {
+    const fb = $("feedback");
+    fb.className = "small " + (cls || "");
+    fb.innerHTML = html;
+  }
+
+  function renderQuestion() {
+    show($("doneArea"), false);
+    show($("quizArea"), true);
+
+    $("nextBtn").disabled = true;
+    setFeedback("");
+
+    const q = quiz.questions[quiz.idx];
+    $("questionText").textContent = q.question;
+
+    // Listen button only meaningful if there is French to speak.
+    $("listenBtn").disabled = !supportsSpeech() || !q.speakText;
+
+    if (q.mode === "type") {
+      show($("typingArea"), true);
+      show($("mcArea"), false);
+      $("answerInput").value = "";
+      $("answerInput").focus();
+    } else {
+      show($("typingArea"), false);
+      show($("mcArea"), true);
+
+      const choices = makeChoices(q, quiz.questions);
+      const mc = $("mcArea");
+      mc.innerHTML = "";
+      choices.forEach(c => {
+        const b = document.createElement("button");
+        b.className = "choice";
+        b.textContent = c;
+        b.onclick = () => checkAnswer(c);
+        mc.appendChild(b);
+      });
+    }
+
+    // Hint for sentence questions (hidden until first wrong attempt/skip).
+    if (q.kind === "sentence") {
+      setFeedback("Sentence translation.", "");
+    } else {
+      setFeedback("", "");
+    }
+
+    setScoreUI();
+  }
+
+  function isCorrect(user, q) {
+    const u = normalize(user);
+    return q.answers.some(a => normalize(a) === u);
+  }
+
+  function checkAnswer(userAnswer) {
+    const q = quiz.questions[quiz.idx];
+
+    const ok = isCorrect(userAnswer, q);
+    if (ok) {
+      quiz.score += 1;
+      setFeedback(`<span class="ok">Correct.</span>`, "");
+    } else {
+      quiz.missed.push({ question: q.question, correct: q.answers[0], your: userAnswer || "(blank)" });
+      const hint = q.hint ? `<div style="margin-top:6px;">Hint: ${q.hint}</div>` : "";
+      setFeedback(
+        `<span class="bad">Not quite.</span> Correct answer: <span class="ok">${q.answers[0]}</span>${hint}`,
+        ""
+      );
+    }
+
+    quiz.idx += 1;
+    $("nextBtn").disabled = false;
+    setScoreUI();
+
+    // Update best as "most correct in a single run" (simple).
+    const best = getBest();
+    if (quiz.score > best) setBest(quiz.score);
+    $("best").textContent = String(getBest());
+
+    if (quiz.idx >= quiz.total) {
+      $("nextBtn").textContent = "Finish";
+    }
+  }
+
+  function nextStep() {
+    if (quiz.idx >= quiz.total) return finish();
+    $("nextBtn").textContent = "Next";
+    renderQuestion();
+  }
+
+  function finish() {
+    show($("quizArea"), false);
+    show($("doneArea"), true);
+
+    const pct = Math.round((quiz.score / quiz.total) * 100);
+    $("doneSummary").innerHTML = `Score: <span class="ok">${quiz.score}</span> / ${quiz.total} (${pct}%).`;
+
+    $("missedArea").innerHTML = "";
+  }
+
+  function reviewMissed() {
+    if (!quiz.missed.length) {
+      $("missedArea").innerHTML = `<span class="ok">No missed questions.</span>`;
+      return;
+    }
+    const items = quiz.missed
+      .map(m => `<li><b>${m.question}</b><br/>Your answer: ${m.your}<br/>Correct: <span class="ok">${m.correct}</span></li>`)
+      .join("");
+    $("missedArea").innerHTML = `<ol>${items}</ol>`;
+  }
+
+  // ---------- Wire up ----------
+  $("startBtn").onclick = () => {
+    const mode = $("mode").value;
+    const deck = $("deck").value;
+    const count = Number($("count").value);
+
+    const questions = makeQuestions(mode, deck, count);
+    quiz = {
+      questions,
+      idx: 0,
+      score: 0,
+      total: questions.length,
+      missed: []
+    };
+
+    $("nextBtn").textContent = "Next";
+    renderQuestion();
+  };
+
+  $("resetBtn").onclick = () => {
+    setBest(0);
+    $("best").textContent = "0";
+  };
+
+  $("submitBtn").onclick = () => {
+    const q = quiz.questions[quiz.idx];
+    const val = $("answerInput").value;
+    checkAnswer(val);
+  };
+
+  $("answerInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      $("submitBtn").click();
+    }
+  });
+
+  $("nextBtn").onclick = nextStep;
+
+  $("skipBtn").onclick = () => {
+    const q = quiz.questions[quiz.idx];
+    quiz.missed.push({ question: q.question, correct: q.answers[0], your: "(skipped)" });
+    setFeedback(`Skipped. Correct answer: <span class="ok">${q.answers[0]}</span>`, "");
+    quiz.idx += 1;
+    $("nextBtn").disabled = false;
+    setScoreUI();
+    if (quiz.idx >= quiz.total) $("nextBtn").textContent = "Finish";
+  };
+
+  $("againBtn").onclick = () => $("startBtn").click();
+  $("reviewBtn").onclick = reviewMissed;
+
+  $("listenBtn").onclick = () => {
+    if (!quiz) return;
+    const q = quiz.questions[quiz.idx];
+    if (q && q.speakText) speakFrench(q.speakText);
+  };
+
+  // Initialize best
+  $("best").textContent = String(getBest());
+})();
+</script>
+</body>
+</html>
